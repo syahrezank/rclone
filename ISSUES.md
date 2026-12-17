@@ -46,6 +46,15 @@ Each retry does a full listing of both sides (~14k objects, ~10 s for listings a
 Since 2026-11-26 an Obsidian vault lives in `~/Gdrive` and is open in the app. The app rewrites its config and workspace files while you use it, so the watcher triggers frequent full bisync runs (~20 s each, listing ~14k objects). The vault also has its own sync plugin (Remotely Save). **Two sync systems on the same files can fight**: overwrites, conflicts, or ping-pong uploads. That depends on where the plugin syncs to, which is unknown.
 **Options:** Pick one sync system for the vault. If bisync stays, consider excluding the app's volatile workspace files with a filter (this changes the filter set, so it needs a `--dry-run` + `--resync`; check the exact rclone filter rules and bisync's filter-change behaviour before doing it).
 
+### #10 [H] Gdrive-Work: deleting files you don't own aborts every run (2026-12-17)
+Deleting files locally that the rclone account doesn't **own** makes bisync try to trash them on Drive. Drive answers `403 insufficientFilePermissions`, because only the owner can trash. That is a critical error, so the pass aborts before Drive→laptop copies happen. `--recover` then repeats the same pass on every trigger, so **the remote is effectively stuck** until fixed. The script's retry loop also re-runs a fatal abort 3 times, and with `NOTIFY=false` nobody is told.
+**Fix now:** A) the owner deletes those files in Drive web, then run a normal bisync (dry-run first); or B) `--resync` (dry-run first) to bring them back locally. Remember that a resync also re-uploads anything deleted on Drive but still on the laptop.
+**Fix in script:** stop the loop when the output contains `Must run --resync` or `Bisync critical error`, and always send a critical notification for it, even when `NOTIFY=false`.
+**How long has it been failing?** `journalctl -u 'rclone-bisync-Gdrive@Gdrive-Work.service' --since "-14 days" --no-pager | grep -E "critical error|Bisync successful" | tail -5`
+
+### #11 [L] Watch out for files you don't own inside synced folders
+Anything shared into a synced folder by another account (or made by a tool under another account) can be edited but not deleted via bisync. Deleting such files on the laptop triggers #10. Prefer deleting them in Drive web, or keep them in a folder outside the synced paths.
+
 ## Closed
 
 - **2026-11-26: "Bisync stuck"** was a false alarm. The run was busy syncing a folder rename (#4). See `sessions/2026-11-26.md`.

@@ -36,6 +36,17 @@ While a run is in progress the bisync journal stays **empty**. Output is printed
 
 The script's own lock is a `flock` and can't go stale. **Never use `--resync` to fix a lock problem.**
 
+## Pause all syncing (before a resync or any repair)
+
+```bash
+systemctl list-units 'rclone-*' --all --no-legend --plain | awk '{print $1}' > ~/rclone-units.txt
+sudo systemctl stop $(cat ~/rclone-units.txt)
+ps -eo pid,etime,cmd | grep "rclone bisync" | grep -v grep   # must print nothing
+# … repair …
+sudo systemctl start $(grep -E '\.timer$|watch' ~/rclone-units.txt)
+```
+The script ignores extra arguments: `rclone-bisync-Gdrive.sh <remote> --resync` does **not** resync. Run `rclone bisync … --resync` directly.
+
 ## Manual sync
 
 ```bash

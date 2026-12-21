@@ -52,8 +52,14 @@ Deleting files locally that the rclone account doesn't **own** makes bisync try 
 **Fix in script:** stop the loop when the output contains `Must run --resync` or `Bisync critical error`, and always send a critical notification for it, even when `NOTIFY=false`.
 **How long has it been failing?** `journalctl -u 'rclone-bisync-Gdrive@Gdrive-Work.service' --since "-14 days" --no-pager | grep -E "critical error|Bisync successful" | tail -5`
 
+**Recurred 2026-12-21** (1 file: a local rename of a non-owned file). Now the most frequent failure, so the script fix should be prioritised.
+
 ### #11 [L] Watch out for files you don't own inside synced folders
-Anything shared into a synced folder by another account (or made by a tool under another account) can be edited but not deleted via bisync. Deleting such files on the laptop triggers #10. Prefer deleting them in Drive web, or keep them in a folder outside the synced paths.
+Renaming counts as deleting the old name, so **renaming** a non-owned file triggers it too (2026-12-21). Anything shared into a synced folder by another account (or made by a tool under another account) can be edited but not deleted via bisync. Deleting such files on the laptop triggers #10. Prefer deleting them in Drive web, or keep them in a folder outside the synced paths.
+
+### #12 [L] LibreOffice lock files get synced
+`.~lock.<file>#` files are created while a document is open in LibreOffice and get synced if a run happens meanwhile. Harmless clutter. They could also raise conflict warnings.
+**Option:** add `--exclude ".~lock.*#"` to bisync **and** the post-check. A filter change needs a one-time `--resync` (dry-run first), so bundle it with the next resync. Pattern behaviour to be verified with `--dry-run -v`.
 
 ## Closed
 

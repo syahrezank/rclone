@@ -49,6 +49,12 @@ notify() {
   fi
 }
 
+# Critical alerts ignore NOTIFY: a stopped sync must never be silent.
+notify_always() {
+  DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+  notify-send --urgency=critical --icon=dialog-error "$1" "$2" 2>/dev/null || true
+}
+
 # Prefix every log line with the remote name too --
 # essential once you have two of these running, so you
 # can tell Gdrive-1's log lines apart from Gdrive-2's
@@ -90,12 +96,20 @@ run_bisync() {
     --max-lock 30m \
     --verbose --progress 2>&1)
 
-  if echo "$OUTPUT" | grep -qi "conflict"; then
+  # Match real conflict copies (file.conflict1 …), not the routine
+  # "Checking potential conflicts..." line every run prints.
+  if echo "$OUTPUT" | grep -qE '\.conflict[0-9]+'; then
     notify "normal" "Rclone: Conflict Detected" \
-      "Run this to see conflicted files:\njournalctl -u rclone-bisync-${REMOTE_NAME}.service --since today | grep -i conflict"
+      "Run this to see conflicted files:\njournalctl -u rclone-bisync-Gdrive@${REMOTE_NAME}.service --since today | grep -E 'conflict[0-9]'"
   fi
 
   echo "$OUTPUT"
+
+  # Critical abort (e.g. 403 when deleting/renaming a file this account
+  # doesn't own). Retrying the same pass can't fix it.
+  if echo "$OUTPUT" | grep -qE "Bisync critical error|Must run --resync"; then
+    BISYNC_CRITICAL=1
+  fi
 }
 
 run_check() {
@@ -113,7 +127,15 @@ run_check() {
 # ─────────────────────────────────────────
 retry=0
 while [ $retry -lt $MAX_RETRIES ]; do
+  BISYNC_CRITICAL=0
   run_bisync
+
+  if [ "$BISYNC_CRITICAL" = 1 ]; then
+    log "Bisync aborted with a CRITICAL error. Not retrying. Check: journalctl -u rclone-bisync-Gdrive@${REMOTE_NAME}.service --since today | grep -E 'ERROR|critical'"
+    notify_always "Rclone ${REMOTE_NAME}: SYNC STOPPED" \
+      "Critical error - often a file you don't own was deleted or renamed on this laptop.\nCheck the journal, then run a --resync --dry-run."
+    exit 1
+  fi
 
   if ! run_check; then
     retry=$((retry + 1))

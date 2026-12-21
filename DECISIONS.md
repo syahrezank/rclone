@@ -4,6 +4,11 @@ Newest first. Each entry gives the decision, why it was made, and what was rejec
 
 ---
 
+### 2026-12-21: Stop and alert on critical bisync errors
+- **Decision:** When rclone prints `Bisync critical error` or `Must run --resync`, the script stops retrying, sends a critical notification regardless of `NOTIFY`, and exits 1.
+- **Why:** Three times in five days (Dec 17, Dec 21 ×2) a 403 on a non-owned file aborted every pass. The retry loop and watcher kept re-running it silently, which also made manual repair collide with background runs.
+- **Rejected:** Auto-running `--resync` from the script, because it can re-upload or restore files without review. Ignoring the error, because Drive and laptop would drift. The lock-file exclude was deferred so this change didn't need another resync.
+
 ### 2026-11-26: Use this repo as Claude's memory
 - **Decision:** Keep state, decisions, issues, session notes and captured scripts in `syahrezank/rclone`.
 - **Why:** The single chat had grown to the point where earlier details were lost or contradicted, e.g. advice to "add flock" when the live script already had it.

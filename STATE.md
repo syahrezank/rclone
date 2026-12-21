@@ -1,6 +1,6 @@
 # Current state
 
-_Last verified: 2026-11-26. Scripts were captured from the laptop that day. Systemd units and the trigger helper have **not** been captured yet (see ISSUES #1)._
+_Last verified: 2026-12-21 (bisync script updated; watcher unchanged since 2026-10-04). Unit names confirmed 2026-12-21: `rclone-bisync-Gdrive@<r>.service`, `rclone-bisync-Gdrive@<r>.timer`, `rclone-bisync-Gdrive-resume@<r>.service`, `rclone-watch-Gdrive@<r>.service`, for r = `Gdrive` and `Gdrive-Work`. Earlier note: Scripts were captured from the laptop that day. Systemd units and the trigger helper have **not** been captured yet (see ISSUES #1)._
 
 ## Approach
 
@@ -22,7 +22,7 @@ Two-way sync with `rclone bisync` into ordinary local folders. **No FUSE mount.*
 
 | Component | Where | What it does |
 |---|---|---|
-| `rclone-bisync-Gdrive.sh <remote>` | `~/.script/` ([copy](config/scripts/rclone-bisync-Gdrive.sh)) | Takes a `flock` per remote, then loops up to 3 times: bisync, then a `rclone check --size-only` post-check; reruns if anything differs |
+| `rclone-bisync-Gdrive.sh <remote>` | `~/.script/` ([copy](config/scripts/rclone-bisync-Gdrive.sh)) | Takes a `flock` per remote, then loops up to 3 times: bisync, then a `rclone check --size-only` post-check; reruns if anything differs. **Since 2026-12-21:** on `Bisync critical error`/`Must run --resync` it stops immediately, always shows a critical desktop notification (even with `NOTIFY=false`), and exits 1, so the unit shows as failed |
 | `rclone-watch-Gdrive.sh <remote>` | `~/.script/` ([copy](config/scripts/rclone-watch-Gdrive.sh)) | `inotifywait -m -r` on the local folder with a 60 s cooldown; on a change calls `sudo /usr/local/bin/rclone-trigger-bisync <remote>` |
 | `rclone-trigger-bisync` | `/usr/local/bin/` (not captured) | Runs `systemctl start rclone-bisync-Gdrive@<remote>.service` via sudo. **Blocks** until the oneshot run finishes (ISSUES #2) |
 | `rclone-bisync-Gdrive@.service` | `/etc/systemd/system/` (not captured) | Templated oneshot, instance = remote name. Runs the bisync script |

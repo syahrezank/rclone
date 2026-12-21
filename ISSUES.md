@@ -29,7 +29,7 @@ On 2026-11-26 a local rename of a ~716-file folder showed up as 716 new + 716 de
 **Workaround now (from the bisync docs):** Rename the folder **to the same name on both sides** (laptop + Drive web) before the next sync. Bisync then sees both sides agree, with no re-upload and no `--resync`. Pause the watcher while doing it, or it will sync the half-done state.
 **Longer-term:** `--track-renames`, supported in bisync since v1.66. Per the docs it is not available during `--resync` and needs a common hash on both listings, so it is incompatible with `--ignore-listing-checksum`. Our `--compare size,modtime` currently sets that automatically. To do: check `rclone version`, work out the needed `--compare`/hash change and the local MD5 cost, and test with `--dry-run`.
 
-### #5 [L] Conflict notification points at the wrong unit name
+### #5 [L] ~~Conflict notification points at the wrong unit name~~ FIXED 2026-12-21 (also now matches only real `.conflictN` copies, not the routine "Checking potential conflicts" line)
 The script's notify text says `journalctl -u rclone-bisync-${REMOTE_NAME}.service`. The real unit is `rclone-bisync-Gdrive@${REMOTE_NAME}.service`. It's harmless while `NOTIFY=false`. The same old name is in `unused/rclone-manual-Gdrive.sh`.
 
 ### #6 [L] Duplicate files on the Google side
@@ -52,7 +52,7 @@ Deleting files locally that the rclone account doesn't **own** makes bisync try 
 **Fix in script:** stop the loop when the output contains `Must run --resync` or `Bisync critical error`, and always send a critical notification for it, even when `NOTIFY=false`.
 **How long has it been failing?** `journalctl -u 'rclone-bisync-Gdrive@Gdrive-Work.service' --since "-14 days" --no-pager | grep -E "critical error|Bisync successful" | tail -5`
 
-**Recurred 2026-12-21** (1 file: a local rename of a non-owned file). Now the most frequent failure, so the script fix should be prioritised.
+**Script part fixed 2026-12-21** (stop + always notify + exit 1 on critical). The cause itself (non-owned files) still needs care, see #11. **Recurred 2026-12-21** (1 file: a local rename of a non-owned file). Now the most frequent failure, so the script fix should be prioritised.
 
 ### #11 [L] Watch out for files you don't own inside synced folders
 Renaming counts as deleting the old name, so **renaming** a non-owned file triggers it too (2026-12-21). Anything shared into a synced folder by another account (or made by a tool under another account) can be edited but not deleted via bisync. Deleting such files on the laptop triggers #10. Prefer deleting them in Drive web, or keep them in a folder outside the synced paths.

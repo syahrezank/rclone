@@ -45,6 +45,8 @@ ps -eo pid,etime,cmd | grep "rclone bisync" | grep -v grep   # must print nothin
 # … repair …
 sudo systemctl start $(grep -E '\.timer$|watch' ~/rclone-units.txt)
 ```
+Stopping a unit **mid-run** kills rclone and can leave its `.lck` behind. If a lock's `TimeRenewed` no longer changes and `ps` shows no bisync, it's stale: `rm` it (or wait for `--max-lock` to expire it). Never remove one while runs can still start.
+
 The script ignores extra arguments: `rclone-bisync-Gdrive.sh <remote> --resync` does **not** resync. Run `rclone bisync … --resync` directly.
 
 ## Manual sync
